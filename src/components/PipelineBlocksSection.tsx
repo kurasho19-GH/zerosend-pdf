@@ -203,7 +203,7 @@ export const PipelineBlocksSection: React.FC<PipelineBlocksSectionProps> = ({
                   </span>
 
                   <span
-                    className={`shrink-0 ${block.enabled ? 'text-slate-700' : 'text-slate-400'}`}
+                    className={`shrink-0 ${block.enabled ? 'text-slate-700' : 'text-slate-500'}`}
                     aria-hidden="true"
                   >
                     {block.type === 'merge' && <Combine className="w-4 h-4" />}
@@ -238,7 +238,7 @@ export const PipelineBlocksSection: React.FC<PipelineBlocksSectionProps> = ({
                     >
                       <span className="hidden sm:inline">{isExpanded ? '閉じる' : '設定'}</span>
                       <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-150 ${
+                        className={`w-4 h-4 transition-transform duration-150 motion-reduce:transition-none ${
                           isExpanded ? 'rotate-180 text-blue-700' : ''
                         }`}
                       />
@@ -255,7 +255,7 @@ export const PipelineBlocksSection: React.FC<PipelineBlocksSectionProps> = ({
                       disabled={index === 0}
                       title="実行順を1つ上へ"
                       aria-label={`「${title}」を1つ上へ移動`}
-                      className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+                      className="p-2 sm:p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
                     >
                       <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -266,7 +266,7 @@ export const PipelineBlocksSection: React.FC<PipelineBlocksSectionProps> = ({
                       disabled={isLast}
                       title="実行順を1つ下へ"
                       aria-label={`「${title}」を1つ下へ移動`}
-                      className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+                      className="p-2 sm:p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
                     >
                       <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -283,7 +283,7 @@ export const PipelineBlocksSection: React.FC<PipelineBlocksSectionProps> = ({
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-150 ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-150 motion-reduce:transition-none ${
                         block.enabled ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />

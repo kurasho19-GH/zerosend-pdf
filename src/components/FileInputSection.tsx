@@ -188,7 +188,7 @@ export const FileInputSection: React.FC<FileInputSectionProps> = ({
           aria-live="polite"
           className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3.5 py-2.5 flex items-center gap-2"
         >
-          <div className="w-3.5 h-3.5 rounded-full border-2 border-blue-700 border-t-transparent animate-spin" />
+          <div className="w-3.5 h-3.5 rounded-full border-2 border-blue-700 border-t-transparent animate-spin motion-reduce:animate-none" />
           ファイルを解析・ページ数を取得しています...
         </div>
       )}
@@ -231,7 +231,7 @@ export const FileInputSection: React.FC<FileInputSectionProps> = ({
             <span className="text-slate-500">ドラッグまたは ↑↓ で順序変更</span>
           </div>
 
-          <ul className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-200 overflow-hidden">
+          <ul className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-200 overflow-y-auto max-h-[380px]">
             {files.map((item, idx) => {
               const hasError = Boolean(item.error);
               const isDraggingThis = draggedIndex === idx;
@@ -273,7 +273,7 @@ export const FileInputSection: React.FC<FileInputSectionProps> = ({
                   } ${isDraggingThis ? 'opacity-50' : ''}`}
                 >
                   <div
-                    className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing shrink-0"
+                    className="text-slate-500 hover:text-slate-700 cursor-grab active:cursor-grabbing shrink-0"
                     title="ドラッグして順番を入れ替え"
                     aria-hidden="true"
                   >
@@ -351,7 +351,7 @@ export const FileInputSection: React.FC<FileInputSectionProps> = ({
                       disabled={idx === 0}
                       title="上へ移動"
                       aria-label={`${item.name} を上へ移動`}
-                      className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                      className="p-2.5 sm:p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                     >
                       <ArrowUp className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -361,7 +361,7 @@ export const FileInputSection: React.FC<FileInputSectionProps> = ({
                       disabled={idx === files.length - 1}
                       title="下へ移動"
                       aria-label={`${item.name} を下へ移動`}
-                      className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                      className="p-2.5 sm:p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                     >
                       <ArrowDown className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -370,7 +370,7 @@ export const FileInputSection: React.FC<FileInputSectionProps> = ({
                       onClick={() => onRemoveFile(item.id)}
                       title="削除"
                       aria-label={`${item.name} を削除`}
-                      className="p-2 rounded-lg text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                      className="p-2.5 sm:p-2 rounded-lg text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>

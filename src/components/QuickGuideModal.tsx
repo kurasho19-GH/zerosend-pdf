@@ -44,7 +44,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({ isOpen, onClos
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+            className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <X className="w-5 h-5" />
           </button>
@@ -58,7 +58,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({ isOpen, onClos
             </div>
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">
                   Step 1
                 </span>
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -82,7 +82,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({ isOpen, onClos
             </div>
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
                   Step 2
                 </span>
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900">
@@ -106,7 +106,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({ isOpen, onClos
             </div>
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
                   Step 3
                 </span>
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900">

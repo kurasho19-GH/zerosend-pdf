@@ -110,14 +110,7 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
     totalPages
   );
 
-  const handleTogglePage = (pageNum: number) => {
-    const nextKept = new Set(keptPageNumbers);
-    if (nextKept.has(pageNum)) {
-      nextKept.delete(pageNum);
-    } else {
-      nextKept.add(pageNum);
-    }
-
+  const applyKeptSet = (nextKept: Set<number>) => {
     if (config.filterMode === 'exclude') {
       const excluded = new Set<number>();
       for (let p = 1; p <= totalPages; p++) {
@@ -127,6 +120,34 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
     } else {
       onChangePageNumbers(formatPageSetToRangeString(nextKept));
     }
+  };
+
+  const handleTogglePage = (pageNum: number) => {
+    const nextKept = new Set(keptPageNumbers);
+    if (nextKept.has(pageNum)) {
+      nextKept.delete(pageNum);
+    } else {
+      nextKept.add(pageNum);
+    }
+    applyKeptSet(nextKept);
+  };
+
+  const handleKeepAll = () => {
+    const all = new Set<number>();
+    for (let p = 1; p <= totalPages; p++) all.add(p);
+    applyKeptSet(all);
+  };
+
+  const handleExcludeAll = () => {
+    applyKeptSet(new Set<number>());
+  };
+
+  const handleInvertSelection = () => {
+    const inverted = new Set<number>();
+    for (let p = 1; p <= totalPages; p++) {
+      if (!keptPageNumbers.has(p)) inverted.add(p);
+    }
+    applyKeptSet(inverted);
   };
 
   if (totalPages === 0) {
@@ -141,11 +162,38 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
     <div className="border-t border-slate-200 pt-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-slate-800">
-          サムネイルをクリックして「採用 / 除外」を切替（ページ番号欄と自動同期）
+          サムネイルをクリックして「採用 / 除外」を切替
         </span>
         <span className="text-slate-600 tabular-nums">
           採用 <strong className="text-blue-700">{keptPageNumbers.size}</strong> / 全 {totalPages} ページ
         </span>
+      </div>
+
+      {/* 一括選択コントロール（F12） */}
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="ページ一括選択">
+        <button
+          type="button"
+          onClick={handleKeepAll}
+          disabled={keptPageNumbers.size === totalPages}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 disabled:opacity-40 disabled:hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          すべて採用
+        </button>
+        <button
+          type="button"
+          onClick={handleExcludeAll}
+          disabled={keptPageNumbers.size === 0}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 disabled:opacity-40 disabled:hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          すべて除外
+        </button>
+        <button
+          type="button"
+          onClick={handleInvertSelection}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          選択を反転
+        </button>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto p-0.5">
@@ -161,7 +209,7 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
               className={`relative rounded-lg border p-2 transition-colors flex flex-col ${
                 isKept
                   ? 'bg-white border-blue-600'
-                  : 'bg-slate-100 border-slate-300 opacity-70'
+                  : 'bg-slate-100 border-slate-300 opacity-75'
               }`}
             >
               <button
@@ -189,7 +237,10 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
 
                 <div className="relative w-full aspect-[1/1.3] bg-slate-200/70 rounded overflow-hidden flex items-center justify-center">
                   {isLoading ? (
-                    <Loader2 className="w-5 h-5 text-blue-700 animate-spin" aria-label="読込中" />
+                    <Loader2
+                      className="w-5 h-5 text-blue-700 animate-spin motion-reduce:animate-none"
+                      aria-label="読込中"
+                    />
                   ) : isFailed ? (
                     <div className="p-2 text-center space-y-1">
                       <AlertCircle className="w-4 h-4 text-amber-700 mx-auto" aria-hidden="true" />
@@ -200,7 +251,7 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
                       src={card.thumbnailUrl}
                       alt={`ページ ${card.globalPageNumber}`}
                       style={{ transform: `rotate(${effectiveRotation}deg)` }}
-                      className={`max-w-full max-h-full object-contain transition-transform duration-200 ${
+                      className={`max-w-full max-h-full object-contain transition-transform duration-200 motion-reduce:transition-none ${
                         !isKept ? 'grayscale' : ''
                       }`}
                     />
@@ -223,7 +274,7 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
                 >
                   {card.file.name}
                 </p>
-                <span className="text-xs text-slate-500 tabular-nums">
+                <span className="text-xs text-slate-600 tabular-nums">
                   {card.localPageIndex + 1}/{card.file.pageCount}
                   {effectiveRotation !== 0 ? ` • ${effectiveRotation}°` : ''}
                 </span>
@@ -233,7 +284,7 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
                 <button
                   type="button"
                   onClick={() => handleRetryFile(card.file.id)}
-                  className="mt-1.5 w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className="mt-1.5 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
                   <RefreshCw className="w-3 h-3" aria-hidden="true" />
                   再試行

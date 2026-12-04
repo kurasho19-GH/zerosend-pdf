@@ -103,7 +103,7 @@ export async function generateSampleFiles(): Promise<File[]> {
     ctx.font = `bold 44px ${JP_FONT}`;
     ctx.fillText('【社内スキャン用 仕切りメモ（不要ページ）】', 190, 760);
     ctx.font = `32px ${JP_FONT}`;
-    ctx.fillText('ブロックAの「全ページサムネイル整理」を開いて、', 250, 840);
+    ctx.fillText('「PDF結合・ページ整理」のサムネイル整理を開いて、', 210, 840);
     ctx.fillText('この2ページ目をクリックして除外してみてください！', 240, 900);
     ctx.fillText('2 / 3 ページ', 540, 1550);
   });
