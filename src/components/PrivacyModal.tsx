@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import {
   AlertTriangle,
   Database,
@@ -17,14 +18,8 @@ interface PrivacyModalProps {
 }
 
 export const PrivacyModal: React.FC<PrivacyModalProps> = ({ isOpen, onClose }) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useModalFocusTrap(isOpen, dialogRef, onClose);
 
   if (!isOpen) return null;
 
@@ -37,7 +32,7 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ isOpen, onClose }) =
       aria-labelledby="privacy-modal-title"
     >
       <div
-        className="w-full max-w-xl max-h-[85vh] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden"
+        ref={dialogRef} tabIndex={-1} className="w-full max-w-xl max-h-[85vh] flex flex-col bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">

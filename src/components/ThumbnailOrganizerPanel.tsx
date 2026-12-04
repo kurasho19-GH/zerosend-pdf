@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, Check, EyeOff, Loader2, RefreshCw } from 'lucide-react';
 import {
   addRotations,
   evaluatePageSelection,
@@ -29,6 +29,8 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
 }) => {
   const [thumbMap, setThumbMap] = useState<Record<string, string[]>>({});
   const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+  const [retryTick, setRetryTick] = useState(0);
   const inFlightIdsRef = useRef<Set<string>>(new Set());
   const unmountedRef = useRef(false);
 
@@ -44,7 +46,7 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
 
     const loadMissing = async () => {
       for (const file of targets) {
-        if (thumbMap[file.id] || inFlightIdsRef.current.has(file.id)) {
+        if (thumbMap[file.id] || failedIds[file.id] || inFlightIdsRef.current.has(file.id)) {
           continue;
         }
         inFlightIdsRef.current.add(file.id);
@@ -54,6 +56,16 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
           const urls = await renderFileThumbnails(file, 220);
           if (!unmountedRef.current) {
             setThumbMap((prev) => ({ ...prev, [file.id]: urls }));
+            setFailedIds((prev) => {
+              if (!prev[file.id]) return prev;
+              const next = { ...prev };
+              delete next[file.id];
+              return next;
+            });
+          }
+        } catch {
+          if (!unmountedRef.current) {
+            setFailedIds((prev) => ({ ...prev, [file.id]: true }));
           }
         } finally {
           inFlightIdsRef.current.delete(file.id);
@@ -65,7 +77,16 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
     };
 
     void loadMissing();
-  }, [inputFiles, thumbMap]);
+  }, [inputFiles, thumbMap, failedIds, retryTick]);
+
+  const handleRetryFile = (fileId: string) => {
+    setFailedIds((prev) => {
+      const next = { ...prev };
+      delete next[fileId];
+      return next;
+    });
+    setRetryTick((n) => n + 1);
+  };
 
   const validFiles = inputFiles.filter((f) => !f.error && f.pageCount > 0);
   const flatPages: FlatPageCard[] = [];
@@ -110,93 +131,115 @@ export const ThumbnailOrganizerPanel: React.FC<ThumbnailOrganizerPanelProps> = (
 
   if (totalPages === 0) {
     return (
-      <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center text-xs text-slate-500">
+      <div className="border-t border-slate-200 pt-3 text-center text-xs text-slate-600">
         ステップ1でPDFまたは画像を追加すると、ここで全ページの縮小サムネイルを確認しながらクリックで除外・抽出できます。
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+    <div className="border-t border-slate-200 pt-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-semibold text-slate-700">
-          サムネイルをクリックして「採用 / 除外」を切り替え（上のページ番号欄と自動同期します）
+        <span className="font-semibold text-slate-800">
+          サムネイルをクリックして「採用 / 除外」を切替（ページ番号欄と自動同期）
         </span>
-        <span className="text-slate-500">
+        <span className="text-slate-600 tabular-nums">
           採用 <strong className="text-blue-700">{keptPageNumbers.size}</strong> / 全 {totalPages} ページ
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[420px] overflow-y-auto p-1">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto p-0.5">
         {flatPages.map((card) => {
           const isKept = keptPageNumbers.has(card.globalPageNumber);
           const effectiveRotation = addRotations(card.file.rotation, config.rotation);
           const isLoading = loadingIds[card.file.id] && !card.thumbnailUrl;
+          const isFailed = Boolean(failedIds[card.file.id]) && !card.thumbnailUrl;
 
           return (
-            <button
+            <div
               key={`${card.file.id}_${card.localPageIndex}`}
-              type="button"
-              onClick={() => handleTogglePage(card.globalPageNumber)}
-              className={`group relative rounded-xl border p-2 text-left transition-all flex flex-col ${
+              className={`relative rounded-lg border p-2 transition-colors flex flex-col ${
                 isKept
-                  ? 'bg-white border-blue-400 ring-2 ring-blue-100 shadow-sm hover:border-blue-500'
-                  : 'bg-slate-100/90 border-slate-300 opacity-65 hover:opacity-90'
+                  ? 'bg-white border-blue-600'
+                  : 'bg-slate-100 border-slate-300 opacity-70'
               }`}
             >
-              <div className="flex items-center justify-between gap-1 mb-1.5 w-full">
-                <span className="text-[11px] font-mono font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
-                  通し p.{card.globalPageNumber}
-                </span>
-                {isKept ? (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white">
-                    <Check className="w-3 h-3" />
-                    採用
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white">
-                    <EyeOff className="w-3 h-3" />
-                    除外
-                  </span>
-                )}
-              </div>
-
-              <div className="relative w-full aspect-[1/1.35] bg-slate-200/70 rounded-lg overflow-hidden flex items-center justify-center">
-                {isLoading ? (
-                  <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
-                ) : card.thumbnailUrl ? (
-                  <img
-                    src={card.thumbnailUrl}
-                    alt={`ページ ${card.globalPageNumber}`}
-                    style={{ transform: `rotate(${effectiveRotation}deg)` }}
-                    className={`max-w-full max-h-full object-contain transition-transform duration-200 ${
-                      !isKept ? 'grayscale' : ''
-                    }`}
-                  />
-                ) : (
-                  <span className="text-[11px] text-slate-400">プレビュー読込中</span>
-                )}
-
-                {!isKept && (
-                  <div className="absolute inset-0 bg-slate-900/20 flex items-center justify-center">
-                    <span className="px-2 py-1 rounded bg-rose-600/95 text-white text-xs font-bold shadow">
-                      出力から除外
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <p
-                className="mt-1.5 text-[11px] text-slate-600 truncate w-full"
-                title={card.file.name}
+              <button
+                type="button"
+                aria-pressed={isKept}
+                onClick={() => handleTogglePage(card.globalPageNumber)}
+                className="text-left flex flex-col w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
               >
-                {card.file.name}
-              </p>
-              <span className="text-[10px] text-slate-400">
-                ファイル内 {card.localPageIndex + 1}/{card.file.pageCount}
-                {effectiveRotation !== 0 ? ` • 回転 ${effectiveRotation}°` : ''}
-              </span>
-            </button>
+                <div className="flex items-center justify-between gap-1 mb-1.5 w-full">
+                  <span className="text-xs font-mono font-semibold text-slate-700 tabular-nums">
+                    p.{card.globalPageNumber}
+                  </span>
+                  {isKept ? (
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-blue-700">
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      採用
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-slate-600">
+                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                      除外
+                    </span>
+                  )}
+                </div>
+
+                <div className="relative w-full aspect-[1/1.3] bg-slate-200/70 rounded overflow-hidden flex items-center justify-center">
+                  {isLoading ? (
+                    <Loader2 className="w-5 h-5 text-blue-700 animate-spin" aria-label="読込中" />
+                  ) : isFailed ? (
+                    <div className="p-2 text-center space-y-1">
+                      <AlertCircle className="w-4 h-4 text-amber-700 mx-auto" aria-hidden="true" />
+                      <span className="block text-xs text-slate-700">生成失敗</span>
+                    </div>
+                  ) : card.thumbnailUrl ? (
+                    <img
+                      src={card.thumbnailUrl}
+                      alt={`ページ ${card.globalPageNumber}`}
+                      style={{ transform: `rotate(${effectiveRotation}deg)` }}
+                      className={`max-w-full max-h-full object-contain transition-transform duration-200 ${
+                        !isKept ? 'grayscale' : ''
+                      }`}
+                    />
+                  ) : (
+                    <span className="text-xs text-slate-600">読込中</span>
+                  )}
+
+                  {!isKept && (
+                    <div className="absolute inset-0 bg-slate-900/25 flex items-center justify-center">
+                      <span className="px-2 py-0.5 rounded bg-slate-900/90 text-white text-xs font-semibold">
+                        除外中
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <p
+                  className="mt-1.5 text-xs text-slate-700 truncate w-full"
+                  title={card.file.name}
+                >
+                  {card.file.name}
+                </p>
+                <span className="text-xs text-slate-500 tabular-nums">
+                  {card.localPageIndex + 1}/{card.file.pageCount}
+                  {effectiveRotation !== 0 ? ` • ${effectiveRotation}°` : ''}
+                </span>
+              </button>
+
+              {isFailed && (
+                <button
+                  type="button"
+                  onClick={() => handleRetryFile(card.file.id)}
+                  className="mt-1.5 w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                  再試行
+                </button>
+              )}
+            </div>
           );
         })}
       </div>

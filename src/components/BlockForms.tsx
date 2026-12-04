@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { AlertTriangle, LayoutGrid, RotateCw } from 'lucide-react';
 import {
   evaluatePageSelection,
@@ -52,89 +52,92 @@ export const MergeBlockBody: React.FC<{
   onChange: (patch: Partial<MergeBlockConfig>) => void;
 }> = ({ config, inputFiles, totalInputPages, onChange }) => {
   const [showThumbnails, setShowThumbnails] = useState(false);
+  const pageNumbersId = useId();
+  const radioName = useId();
   const evaluated = evaluatePageSelection(config.filterMode, config.pageNumbers, totalInputPages);
 
   return (
     <div className="p-4 space-y-4 text-sm">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 cursor-pointer">
               <input
                 type="radio"
-                name="page-filter-mode"
+                name={radioName}
                 checked={config.filterMode === 'exclude'}
                 onChange={() => onChange({ filterMode: 'exclude' })}
-                className="text-blue-600 focus:ring-blue-500"
+                className="text-blue-700 focus:ring-blue-600"
               />
-              指定ページを除外する
+              指定ページを除外
             </label>
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 cursor-pointer">
               <input
                 type="radio"
-                name="page-filter-mode"
+                name={radioName}
                 checked={config.filterMode === 'extract'}
                 onChange={() => onChange({ filterMode: 'extract' })}
-                className="text-blue-600 focus:ring-blue-500"
+                className="text-blue-700 focus:ring-blue-600"
               />
-              指定ページだけ残す（抽出）
+              指定ページだけ抽出
             </label>
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-slate-500">
-              対象ページ番号（カンマ・ハイフン区切り{' '}
-              <span className="text-slate-700 font-semibold">※ 結合後の通し番号</span>）
+            <label htmlFor={pageNumbersId} className="block text-xs font-medium text-slate-600">
+              対象ページ番号（結合後の通し番号）
             </label>
             <input
+              id={pageNumbersId}
               type="text"
               value={config.pageNumbers}
               onChange={(e) => onChange({ pageNumbers: e.target.value })}
               placeholder={
                 config.filterMode === 'exclude'
-                  ? '例: 1, 3-5（不要なページを除外）'
-                  : '例: 1, 3-5（必要なページだけ抽出）'
+                  ? '例: 1, 3-5（不要ページを除外）'
+                  : '例: 1, 3-5（必要ページのみ抽出）'
               }
-              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
                 evaluated.error
                   ? 'border-red-300 focus:ring-red-200 bg-red-50/40'
-                  : 'border-slate-300 focus:border-blue-500 focus:ring-blue-100'
+                  : 'border-slate-300 focus:border-blue-600 focus:ring-blue-100'
               }`}
             />
           </div>
 
           {evaluated.error ? (
-            <p className="text-xs text-red-600 font-medium">{evaluated.error}</p>
+            <p className="text-xs text-red-700 font-medium">{evaluated.error}</p>
           ) : totalInputPages > 0 && config.pageNumbers.trim() ? (
-            <p className="text-xs text-blue-700">
+            <p className="text-xs text-blue-800 tabular-nums">
               全 {totalInputPages} ページ中 →{' '}
-              <strong>{evaluated.keptPageNumbers.size} ページを採用して出力</strong>
+              <strong>{evaluated.keptPageNumbers.size} ページを採用</strong>
               （除外 {totalInputPages - evaluated.keptPageNumbers.size} ページ）
             </p>
           ) : (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               空欄の場合は全ページ（{totalInputPages > 0 ? `${totalInputPages} ページ` : '順番通り'}）を出力します
             </p>
           )}
         </div>
 
         <div className="space-y-2">
-          <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-            <RotateCw className="w-3.5 h-3.5 text-slate-500" />
+          <p className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+            <RotateCw className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
             全体の一括回転（個別回転に追加適用）
-          </label>
-          <div className="grid grid-cols-2 gap-1.5">
+          </p>
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="全体の一括回転">
             {ROTATION_OPTIONS.map((opt) => {
               const active = config.rotation === opt.value;
               return (
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onChange({ rotation: opt.value })}
-                  className={`px-2.5 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                  className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                     active
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-blue-700 text-white border-blue-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   {opt.label}
@@ -142,22 +145,23 @@ export const MergeBlockBody: React.FC<{
               );
             })}
           </div>
-          <p className="text-xs text-slate-500">
-            1ファイルだけ向きを直したい場合はステップ1の各ファイルの「90°回転」を使えます
+          <p className="text-xs text-slate-600">
+            1ファイルだけ向きを直したい場合は上のファイル一覧で「90°回転」を使えます
           </p>
         </div>
       </div>
 
-      <div>
+      <div className="pt-1">
         <button
           type="button"
+          aria-expanded={showThumbnails}
           onClick={() => setShowThumbnails((prev) => !prev)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-blue-800 bg-white hover:bg-blue-50 border border-blue-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
-          <LayoutGrid className="w-4 h-4" />
+          <LayoutGrid className="w-4 h-4" aria-hidden="true" />
           {showThumbnails
-            ? '全ページサムネイル整理パネルを閉じる'
-            : `全ページサムネイルを開いてクリックで整理する${totalInputPages > 0 ? `（全 ${totalInputPages} ページ）` : ''}`}
+            ? 'サムネイル整理パネルを閉じる'
+            : `全ページサムネイルでクリック整理${totalInputPages > 0 ? `（全 ${totalInputPages} ページ）` : ''}`}
         </button>
       </div>
 
@@ -178,83 +182,79 @@ export const OptimizeBlockBody: React.FC<{
   lastResult: PipelineResult | null;
   onChange: (patch: Partial<OptimizeBlockConfig>) => void;
 }> = ({ config, imageCount, lastResult, onChange }) => {
+  const dpiId = useId();
+  const maxWidthId = useId();
+  const qualityId = useId();
+
   return (
     <div className="p-4 space-y-4 text-sm">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/60 cursor-pointer hover:bg-slate-50">
+        <label className="flex items-start gap-2.5 cursor-pointer">
           <input
             type="checkbox"
             checked={config.clearMetadata}
             onChange={(e) => onChange({ clearMetadata: e.target.checked })}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
           />
           <div>
-            <span className="block text-xs font-semibold text-slate-800">不要メタデータの削除</span>
-            <span className="block text-[11px] text-slate-500 mt-0.5">
-              Title / Author / Subject / Creator / Producer 等の作成者情報を消去
+            <span className="block text-xs font-semibold text-slate-900">不要メタデータの削除</span>
+            <span className="block text-xs text-slate-600 mt-0.5">
+              作成者・使用ソフト名などの内部情報を消去します
             </span>
           </div>
         </label>
 
-        <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/60 cursor-pointer hover:bg-slate-50">
+        <label className="flex items-start gap-2.5 cursor-pointer">
           <input
             type="checkbox"
             checked={config.useObjectStreams}
             onChange={(e) => onChange({ useObjectStreams: e.target.checked })}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
           />
           <div>
-            <span className="block text-xs font-semibold text-slate-800">オブジェクトストリーム圧縮</span>
-            <span className="block text-[11px] text-slate-500 mt-0.5">
-              PDF内部構造を圧縮保存（テキスト選択を維持したまま軽量化）
+            <span className="block text-xs font-semibold text-slate-900">PDF内部構造の圧縮</span>
+            <span className="block text-xs text-slate-600 mt-0.5">
+              文字選択を維持したままファイル構造を軽量化します
             </span>
           </div>
         </label>
       </div>
 
-      <div
-        className={`rounded-xl border p-3.5 space-y-3 transition-colors ${
-          config.strongCompress
-            ? 'bg-amber-50/60 border-amber-300'
-            : 'bg-slate-50/50 border-slate-200'
-        }`}
-      >
+      <div className="border-t border-slate-200 pt-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={config.strongCompress}
               onChange={(e) => onChange({ strongCompress: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              className="h-4 w-4 rounded border-slate-300 text-amber-700 focus:ring-amber-600"
             />
             <span className="text-xs font-bold text-slate-900">
-              スキャン書類向け・強圧縮モード（既存PDFページを再画像化して大幅圧縮）
+              スキャン書類向け・強圧縮モード（全ページを再画像化して大幅圧縮）
             </span>
           </label>
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-900">
-            重いスキャンPDFに有効
-          </span>
         </div>
 
         {config.strongCompress && (
-          <div className="space-y-3">
-            <div className="rounded-lg bg-amber-100/80 border border-amber-300 px-3 py-2 flex items-start gap-2 text-xs text-amber-950">
-              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <div className="space-y-3 pl-6">
+            <div className="rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 flex items-start gap-2 text-xs text-amber-950">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                ※ ページを画像化して再圧縮するため、出力PDFのテキスト選択・検索ができなくなります（スキャン書類・領収書向け）
+                ページを画像化して再圧縮するため、出力PDFの文字選択・テキスト検索はできなくなります（スキャン書類・領収書向け）
               </span>
             </div>
 
             <div className="space-y-1 max-w-sm">
-              <label className="block text-xs font-medium text-slate-700">
-                強圧縮のレンダリング解像度
+              <label htmlFor={dpiId} className="block text-xs font-medium text-slate-700">
+                強圧縮の解像度
               </label>
               <select
+                id={dpiId}
                 value={config.strongCompressDpi}
                 onChange={(e) =>
                   onChange({ strongCompressDpi: Number(e.target.value) as StrongCompressDpi })
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
               >
                 {DPI_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -267,33 +267,34 @@ export const OptimizeBlockBody: React.FC<{
         )}
       </div>
 
-      <div className="rounded-lg border border-slate-200 p-3.5 space-y-3 bg-white">
+      <div className="border-t border-slate-200 pt-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={config.compressImages}
               onChange={(e) => onChange({ compressImages: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
             />
-            <span className="text-xs font-semibold text-slate-800">
-              追加画像のリサイズ＆JPEG圧縮品質（JPG / PNGおよび強圧縮モード共通）
+            <span className="text-xs font-semibold text-slate-900">
+              画像リサイズ＆画質圧縮（追加画像および強圧縮モード共通）
             </span>
           </label>
-          <span className="text-[11px] text-slate-500">現在の追加画像：{imageCount} 枚</span>
+          <span className="text-xs text-slate-600 tabular-nums">追加画像：{imageCount} 枚</span>
         </div>
 
         {(config.compressImages || config.strongCompress) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-6">
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-slate-600">
-                追加画像の最大幅リサイズ（アスペクト比維持）
+              <label htmlFor={maxWidthId} className="block text-xs font-medium text-slate-700">
+                追加画像の最大幅（縦横比維持）
               </label>
               <select
+                id={maxWidthId}
                 value={config.maxImageWidth}
                 disabled={!config.compressImages}
                 onChange={(e) => onChange({ maxImageWidth: Number(e.target.value) })}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
               >
                 {MAX_WIDTH_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -305,23 +306,26 @@ export const OptimizeBlockBody: React.FC<{
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-600">JPEG圧縮品質</span>
-                <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                  {config.jpegQuality.toFixed(2)} ({Math.round(config.jpegQuality * 100)}%)
+                <label htmlFor={qualityId} className="font-medium text-slate-700">
+                  JPEG画質
+                </label>
+                <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                  {Math.round(config.jpegQuality * 100)}%
                 </span>
               </div>
               <input
+                id={qualityId}
                 type="range"
                 min={0.5}
                 max={0.95}
                 step={0.05}
                 value={config.jpegQuality}
                 onChange={(e) => onChange({ jpegQuality: Number(e.target.value) })}
-                className="w-full accent-blue-600 cursor-pointer"
+                className="w-full accent-blue-700 cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-slate-400">
-                <span>0.50（高圧縮・軽量）</span>
-                <span>0.95（高画質）</span>
+              <div className="flex justify-between text-xs text-slate-500">
+                <span>50%（軽量）</span>
+                <span>95%（高画質）</span>
               </div>
             </div>
           </div>
@@ -329,13 +333,13 @@ export const OptimizeBlockBody: React.FC<{
       </div>
 
       {lastResult && (
-        <div className="rounded-lg bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-emerald-900">直近のファイルサイズ変化：</span>
+        <div className="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 tabular-nums">
+          <span className="font-semibold">直近のサイズ変化：</span>
           <span className="font-mono font-semibold text-emerald-800">
             {formatBytes(lastResult.originalTotalBytes)} → {formatBytes(lastResult.outputBytes)}（
             {lastResult.reductionPercent >= 0
               ? `削減率 ${lastResult.reductionPercent.toFixed(1)}%`
-              : `変化 +${Math.abs(lastResult.reductionPercent).toFixed(1)}%`}
+              : `+${Math.abs(lastResult.reductionPercent).toFixed(1)}%`}
             ）
           </span>
         </div>
@@ -348,11 +352,14 @@ export const WatermarkBlockBody: React.FC<{
   config: WatermarkBlockConfig;
   onChange: (patch: Partial<WatermarkBlockConfig>) => void;
 }> = ({ config, onChange }) => {
+  const textId = useId();
+  const opacityId = useId();
+
   return (
     <div className="p-4 space-y-4 text-sm">
       <div className="space-y-2">
-        <label className="block text-xs font-semibold text-slate-700">
-          透かし文字（定型ワンクリック選択 または 自由入力）
+        <label htmlFor={textId} className="block text-xs font-semibold text-slate-800">
+          透かし文字（定型選択 または 自由入力）
         </label>
         <div className="flex flex-wrap items-center gap-1.5">
           {WATERMARK_PRESETS.map((word) => {
@@ -361,11 +368,12 @@ export const WatermarkBlockBody: React.FC<{
               <button
                 key={word}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onChange({ text: word })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   active
-                    ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
               >
                 {word}
@@ -373,38 +381,41 @@ export const WatermarkBlockBody: React.FC<{
             );
           })}
           <input
+            id={textId}
             type="text"
             value={config.text}
             onChange={(e) => onChange({ text: e.target.value })}
-            placeholder="任意の透かし文字を入力（例: 見積用・複製禁止）"
+            placeholder="任意の文字（例: 見積用・複製禁止）"
             maxLength={30}
-            className="flex-1 min-w-[200px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="flex-1 min-w-[180px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">配置位置</label>
-          <div className="grid grid-cols-2 gap-1.5">
+          <p className="text-xs font-semibold text-slate-800">配置位置</p>
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="透かしの配置位置">
             <button
               type="button"
+              aria-pressed={config.placement === 'center-diagonal'}
               onClick={() => onChange({ placement: 'center-diagonal' })}
-              className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 config.placement === 'center-diagonal'
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-blue-700 text-white border-blue-700'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
               中央斜め45°
             </button>
             <button
               type="button"
+              aria-pressed={config.placement === 'top-right'}
               onClick={() => onChange({ placement: 'top-right' })}
-              className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 config.placement === 'top-right'
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-blue-700 text-white border-blue-700'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
               右上スタンプ
@@ -413,22 +424,23 @@ export const WatermarkBlockBody: React.FC<{
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">スタンプ色</label>
-          <div className="flex items-center gap-1.5">
+          <p className="text-xs font-semibold text-slate-800">スタンプ色</p>
+          <div className="flex items-center gap-1.5" role="group" aria-label="透かしのスタンプ色">
             {WATERMARK_COLORS.map((c) => {
               const active = config.color === c.value;
               return (
                 <button
                   key={c.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onChange({ color: c.value })}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                     active
-                      ? 'bg-slate-800 text-white border-slate-800'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  <span className={`w-2.5 h-2.5 rounded-full ${c.dotClass}`} />
+                  <span className={`w-2.5 h-2.5 rounded-full ${c.dotClass}`} aria-hidden="true" />
                   {c.label}
                 </button>
               );
@@ -438,30 +450,29 @@ export const WatermarkBlockBody: React.FC<{
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-700">透明度（濃さ）</span>
-            <span className="font-mono font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">
+            <label htmlFor={opacityId} className="font-semibold text-slate-800">
+              濃さ（不透明度）
+            </label>
+            <span className="font-mono font-semibold text-slate-800 tabular-nums">
               {Math.round(config.opacity * 100)}%
             </span>
           </div>
           <input
+            id={opacityId}
             type="range"
             min={0.1}
             max={0.5}
             step={0.05}
             value={config.opacity}
             onChange={(e) => onChange({ opacity: Number(e.target.value) })}
-            className="w-full accent-rose-600 cursor-pointer"
+            className="w-full accent-blue-700 cursor-pointer"
           />
-          <div className="flex justify-between text-[11px] text-slate-400">
+          <div className="flex justify-between text-xs text-slate-500">
             <span>10%（薄め）</span>
             <span>50%（濃いめ）</span>
           </div>
         </div>
       </div>
-
-      <p className="text-[11px] text-slate-500">
-        ※ フォント直接埋め込みではなくCanvas透過PNGの1オブジェクト共有方式のため、日本語透かしでも増加容量は十数KB程度に抑えられます。
-      </p>
     </div>
   );
 };
@@ -471,60 +482,72 @@ export const RenameBlockBody: React.FC<{
   fallbackBaseName: string;
   onChange: (patch: Partial<RenameBlockConfig>) => void;
 }> = ({ config, fallbackBaseName, onChange }) => {
+  const prefixId = useId();
+  const baseNameId = useId();
+  const suffixId = useId();
   const livePreview = generateOutputFileName(config, fallbackBaseName, new Date());
 
   return (
     <div className="p-4 space-y-4 text-sm">
-      <label className="inline-flex items-center gap-2.5 cursor-pointer">
+      <label className="inline-flex items-center gap-2 cursor-pointer">
         <input
           type="checkbox"
           checked={config.addDatePrefix}
           onChange={(e) => onChange({ addDatePrefix: e.target.checked })}
-          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+          className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
         />
-        <span className="text-xs font-semibold text-slate-800">
-          今日の日付プレフィックス（YYYYMMDD_）を先頭に自動付与する
+        <span className="text-xs font-semibold text-slate-900">
+          今日の日付（YYYYMMDD_）を先頭に自動付与する
         </span>
       </label>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-slate-600">接頭辞（プレフィックス・任意）</label>
+          <label htmlFor={prefixId} className="block text-xs font-medium text-slate-700">
+            接頭辞（任意）
+          </label>
           <input
+            id={prefixId}
             type="text"
             value={config.prefix}
             onChange={(e) => onChange({ prefix: e.target.value })}
             placeholder="例: 株式会社サンプル"
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-slate-600">ベース名（書類タイトル）</label>
+          <label htmlFor={baseNameId} className="block text-xs font-medium text-slate-700">
+            ベース名（空欄で先頭ファイル名）
+          </label>
           <input
+            id={baseNameId}
             type="text"
             value={config.baseName}
             onChange={(e) => onChange({ baseName: e.target.value })}
             placeholder={`空欄時: ${fallbackBaseName}`}
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-slate-600">接尾辞（サフィックス・任意）</label>
+          <label htmlFor={suffixId} className="block text-xs font-medium text-slate-700">
+            接尾辞（任意）
+          </label>
           <input
+            id={suffixId}
             type="text"
             value={config.suffix}
             onChange={(e) => onChange({ suffix: e.target.value })}
             placeholder="例: 提出用"
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
         </div>
       </div>
 
-      <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-indigo-900">出力ファイル名プレビュー</span>
-        <code className="text-sm font-bold text-indigo-700 bg-white px-3 py-1 rounded-lg border border-indigo-100 break-all">
+      <div className="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-slate-700">出力ファイル名プレビュー</span>
+        <code className="text-xs font-semibold text-slate-900 bg-white px-2.5 py-1 rounded border border-slate-200 break-all">
           {livePreview}
         </code>
       </div>

@@ -81,8 +81,8 @@ export function createDefaultBlocks(): PipelineBlockItem[] {
       config: {
         addDatePrefix: true,
         prefix: '',
-        baseName: '請求書まとめ',
-        suffix: '提出用',
+        baseName: '',
+        suffix: '',
       },
     },
   ];
