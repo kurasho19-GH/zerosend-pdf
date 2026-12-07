@@ -1,5 +1,6 @@
-import React, { useId, useState } from 'react';
-import { Bookmark, Check, Plus, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { Bookmark, Check, Download, Plus, Upload, X } from 'lucide-react';
+import { IS_PRO_EDITION } from '../config/edition';
 import { MAX_FREE_PRESETS, type NamedPipelinePreset } from '../engine';
 
 interface PresetBarProps {
@@ -8,6 +9,9 @@ interface PresetBarProps {
   onSavePreset: (name: string) => void;
   onApplyPreset: (preset: NamedPipelinePreset) => void;
   onDeletePreset: (id: string) => void;
+  onExportPresets?: () => void;
+  onImportPresets?: (file: File) => Promise<void>;
+  onOpenProModal?: (featureName: string) => void;
 }
 
 export const PresetBar: React.FC<PresetBarProps> = ({
@@ -16,17 +20,32 @@ export const PresetBar: React.FC<PresetBarProps> = ({
   onSavePreset,
   onApplyPreset,
   onDeletePreset,
+  onExportPresets,
+  onImportPresets,
+  onOpenProModal,
 }) => {
   const [presetName, setPresetName] = useState('');
   const presetInputId = useId();
-  const isFull = presets.length >= MAX_FREE_PRESETS;
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const isFull = !IS_PRO_EDITION && presets.length >= MAX_FREE_PRESETS;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isFull) return;
+    if (isFull) {
+      onOpenProModal?.('プリセット無制限保存');
+      return;
+    }
     const defaultName = `プリセット${presets.length + 1}`;
     onSavePreset(presetName.trim() || defaultName);
     setPresetName('');
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onImportPresets) {
+      await onImportPresets(file);
+    }
+    e.target.value = '';
   };
 
   return (
@@ -36,13 +55,58 @@ export const PresetBar: React.FC<PresetBarProps> = ({
           <Bookmark className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
           <span>マイプリセット</span>
           <span className="text-slate-500 font-normal tabular-nums">
-            （{presets.length} / {MAX_FREE_PRESETS}）
+            {IS_PRO_EDITION
+              ? `（${presets.length} 件保存済み・無制限）`
+              : `（${presets.length} / ${MAX_FREE_PRESETS}）`}
           </span>
         </div>
-        {isFull && (
-          <span className="text-xs text-slate-500">
-            上限に達しています（不要なプリセットを削除すると追加できます）
-          </span>
+
+        {/* Pro版：JSON書き出し／読み込み */}
+        {IS_PRO_EDITION && (
+          <div className="flex items-center gap-1.5">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportFileChange}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={onExportPresets}
+              disabled={presets.length === 0}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 disabled:opacity-40 disabled:hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              title="保存済みプリセットをJSONファイルで書き出し（バックアップ・チーム共有）"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              JSON書き出し
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              title="JSONファイルからプリセットを読み込み"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              JSON読み込み
+            </button>
+          </div>
+        )}
+
+        {/* 無料版：3枠到達時の控えめなPro版案内 */}
+        {!IS_PRO_EDITION && isFull && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            <span>無料版の上限（3件）に達しました</span>
+            {onOpenProModal && (
+              <button
+                type="button"
+                onClick={() => onOpenProModal('プリセット無制限保存・JSON共有')}
+                className="font-semibold text-blue-700 hover:text-blue-800 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+              >
+                Pro版で無制限にする
+              </button>
+            )}
+          </div>
         )}
       </div>
 

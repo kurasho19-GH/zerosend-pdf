@@ -1,10 +1,10 @@
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { getPdfWorkerSrc } from './pdfWorkerSrc';
 import { PDFDocument } from 'pdf-lib';
 import { type InputFileItem, PipelineUserError } from './types';
 
 // CDN通信を一切発生させないよう、ViteでローカルバンドルされたWorkerアセットを設定
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+pdfjsLib.GlobalWorkerOptions.workerSrc = getPdfWorkerSrc();
 
 /** Canvasメモリを即座に解放するヘルパー */
 export function releaseCanvas(canvas: HTMLCanvasElement): void {

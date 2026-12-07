@@ -1,3 +1,5 @@
-﻿node_modules/
+node_modules/
 dist/
 test-samples/
+dist-pro
+dist-package

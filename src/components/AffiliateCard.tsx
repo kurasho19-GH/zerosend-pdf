@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calculator, ExternalLink, HardDrive, RefreshCw, ScanLine } from 'lucide-react';
+import { IS_PRO_EDITION } from '../config/edition';
 import {
   AFFILIATE_ITEMS,
   AFFILIATE_SECTION_ENABLED,
@@ -31,7 +32,7 @@ export const AffiliateCard: React.FC = () => {
     enabledItems.length > 0 ? Math.floor(Math.random() * enabledItems.length) : 0
   );
 
-  if (!AFFILIATE_SECTION_ENABLED || enabledItems.length === 0) {
+  if (IS_PRO_EDITION || !AFFILIATE_SECTION_ENABLED || enabledItems.length === 0) {
     return null;
   }
 

@@ -4,10 +4,15 @@ import {
   addRotations,
   createDefaultBlocks,
   createNamedPreset,
+  exportPresetsBundle,
+  importPresetsBundle,
   inspectInputFile,
   loadBlocksFromLocalStorage,
   loadNamedPresetsFromLocalStorage,
   MAX_FREE_PRESETS,
+  type BatchOutputMode,
+  type BatchPipelineResult,
+  type ImageStampBlockConfig,
   type MergeBlockConfig,
   type NamedPipelinePreset,
   type OptimizeBlockConfig,
@@ -16,6 +21,7 @@ import {
   type PipelineResult,
   PipelineUserError,
   type RenameBlockConfig,
+  runBatchIndividualPipeline,
   runPipeline,
   saveBlocksToLocalStorage,
   saveNamedPresetsToLocalStorage,
@@ -27,6 +33,8 @@ import { PipelineBlocksSection } from './components/PipelineBlocksSection';
 import { ExecutionSection } from './components/ExecutionSection';
 import { CONTACT_FORM_URL, PrivacyModal } from './components/PrivacyModal';
 import { QuickGuideModal } from './components/QuickGuideModal';
+import { ProUpgradeModal } from './components/ProUpgradeModal';
+import { APP_NAME, IS_PRO_EDITION } from './config/edition';
 import { generateSampleFiles } from './sampleData';
 
 interface ToastState {
@@ -34,6 +42,18 @@ interface ToastState {
   message: string;
   undoLabel?: string;
   onUndo?: () => void;
+}
+
+function triggerBinaryDownload(bytes: Uint8Array, fileName: string, mimeType: string): void {
+  const blob = new Blob([bytes], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 function triggerPdfDownload(pdfBytes: Uint8Array, fileName: string): void {
@@ -60,19 +80,26 @@ export const App: React.FC = () => {
 
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState<PipelineProgress | null>(null);
+  const [outputMode, setOutputMode] = useState<BatchOutputMode>('merge');
   const [lastResult, setLastResult] = useState<PipelineResult | null>(null);
+  const [batchResult, setBatchResult] = useState<BatchPipelineResult | null>(null);
   const [isResultStale, setIsResultStale] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [proModalFeature, setProModalFeature] = useState<string | null>(null);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const markResultStaleIfPresent = () => {
     setLastResult((curr) => {
+      if (curr) setIsResultStale(true);
+      return curr;
+    });
+    setBatchResult((curr) => {
       if (curr) setIsResultStale(true);
       return curr;
     });
@@ -109,6 +136,12 @@ export const App: React.FC = () => {
         window.clearTimeout(toastTimerRef.current);
       }
     };
+  }, []);
+
+  useEffect(() => {
+    if (IS_PRO_EDITION) {
+      document.title = 'Zero Send PDF Pro｜完全オフライン・ローカルPDF一括処理ツール';
+    }
   }, []);
 
   useEffect(() => {
@@ -207,9 +240,11 @@ export const App: React.FC = () => {
     if (inputFiles.length === 0) return;
     const prevFiles = inputFiles;
     const prevResult = lastResult;
+    const prevBatchResult = batchResult;
     const prevStale = isResultStale;
     setInputFiles([]);
     setLastResult(null);
+    setBatchResult(null);
     setIsResultStale(false);
     setErrorMessage(null);
     showToast(`${prevFiles.length} 件のファイルをクリアしました`, {
@@ -217,6 +252,7 @@ export const App: React.FC = () => {
       action: () => {
         setInputFiles(prevFiles);
         setLastResult(prevResult);
+        setBatchResult(prevBatchResult);
         setIsResultStale(prevStale);
         dismissToast();
       },
@@ -230,7 +266,10 @@ export const App: React.FC = () => {
   };
 
   const handleSavePreset = (name: string) => {
-    if (presets.length >= MAX_FREE_PRESETS) return;
+    if (!IS_PRO_EDITION && presets.length >= MAX_FREE_PRESETS) {
+      setProModalFeature('プリセット無制限保存・JSON共有');
+      return;
+    }
     const newPreset = createNamedPreset(name, blocks);
     setPresets((prev) => [...prev, newPreset]);
     setActivePresetId(newPreset.id);
@@ -262,6 +301,45 @@ export const App: React.FC = () => {
         dismissToast();
       },
     });
+  };
+
+  const handleExportPresets = () => {
+    if (presets.length === 0) return;
+    const json = exportPresetsBundle(presets);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    const d = new Date();
+    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    anchor.href = url;
+    anchor.download = `zerosend-pdf-presets_${ymd}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast(`プリセット ${presets.length} 件をJSONファイルに書き出しました`);
+  };
+
+  const handleImportPresets = async (file: File) => {
+    try {
+      const raw = await file.text();
+      const imported = importPresetsBundle(raw);
+      if (!imported || imported.length === 0) {
+        showToast('有効なプリセットJSONではありませんでした');
+        return;
+      }
+      const prevPresets = presets;
+      setPresets((prev) => [...prev, ...imported]);
+      showToast(`プリセット ${imported.length} 件を読み込みました`, {
+        label: '元に戻す',
+        action: () => {
+          setPresets(prevPresets);
+          dismissToast();
+        },
+      });
+    } catch {
+      showToast('JSONファイルの読み込みに失敗しました');
+    }
   };
 
   const handleToggleBlock = (id: string) => {
@@ -313,6 +391,16 @@ export const App: React.FC = () => {
     markResultStaleIfPresent();
   };
 
+  const handleUpdateImageStampConfig = (id: string, patch: Partial<ImageStampBlockConfig>) => {
+    setActivePresetId(null);
+    setBlocks((prev) =>
+      prev.map((b) =>
+        b.id === id && b.type === 'imageStamp' ? { ...b, config: { ...b.config, ...patch } } : b
+      )
+    );
+    markResultStaleIfPresent();
+  };
+
   const handleUpdateRenameConfig = (id: string, patch: Partial<RenameBlockConfig>) => {
     setActivePresetId(null);
     setBlocks((prev) =>
@@ -339,7 +427,7 @@ export const App: React.FC = () => {
     });
   };
 
-  const enabledBlockCount = blocks.filter((b) => b.enabled).length;
+  const enabledBlockCount = blocks.filter((b) => b.enabled && (IS_PRO_EDITION || b.type !== 'imageStamp')).length;
   const hasErrorFiles = inputFiles.some((f) => Boolean(f.error));
   const canExecute =
     inputFiles.length > 0 && !hasErrorFiles && enabledBlockCount > 0 && !isInspecting;
@@ -348,13 +436,21 @@ export const App: React.FC = () => {
     setIsRunning(true);
     setErrorMessage(null);
     setLastResult(null);
+    setBatchResult(null);
     setIsResultStale(false);
 
     try {
-      const result = await runPipeline(blocks, inputFiles, (prog) => {
-        setProgress(prog);
-      });
-      setLastResult(result);
+      if (IS_PRO_EDITION && outputMode === 'individual-zip') {
+        const result = await runBatchIndividualPipeline(blocks, inputFiles, (prog) => {
+          setProgress(prog);
+        });
+        setBatchResult(result);
+      } else {
+        const result = await runPipeline(blocks, inputFiles, (prog) => {
+          setProgress(prog);
+        });
+        setLastResult(result);
+      }
       setIsResultStale(false);
     } catch (err) {
       if (err instanceof PipelineUserError) {
@@ -368,13 +464,13 @@ export const App: React.FC = () => {
       setIsRunning(false);
       setProgress(null);
     }
-  }, [blocks, inputFiles]);
+  }, [blocks, inputFiles, outputMode]);
 
   // Ctrl+Enter / Cmd+Enter でパイプラインを即実行
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        if (canExecute && !isRunning && !isGuideOpen && !isPrivacyOpen) {
+        if (canExecute && !isRunning && !isGuideOpen && !isPrivacyOpen && proModalFeature === null) {
           e.preventDefault();
           void handleRunPipeline();
         }
@@ -382,7 +478,19 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [canExecute, isRunning, isGuideOpen, isPrivacyOpen, handleRunPipeline]);
+  }, [canExecute, isRunning, isGuideOpen, isPrivacyOpen, proModalFeature, handleRunPipeline]);
+
+  const handleDownloadZip = () => {
+    if (batchResult) {
+      triggerBinaryDownload(batchResult.zipBytes, batchResult.zipFileName, 'application/zip');
+      showToast(`「${batchResult.zipFileName}」のダウンロードを開始しました`);
+    }
+  };
+
+  const handleChangeOutputMode = (mode: BatchOutputMode) => {
+    setOutputMode(mode);
+    markResultStaleIfPresent();
+  };
 
   const handleDownloadPdf = () => {
     if (lastResult) {
@@ -401,8 +509,13 @@ export const App: React.FC = () => {
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="flex items-center gap-3 min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                Zero Send PDF
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight whitespace-nowrap flex items-center gap-1.5">
+                <span>{APP_NAME}</span>
+                {IS_PRO_EDITION && (
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-xs font-semibold">
+                    OFFLINE
+                  </span>
+                )}
               </h1>
               <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-md whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
@@ -450,11 +563,15 @@ export const App: React.FC = () => {
                 onSavePreset={handleSavePreset}
                 onApplyPreset={handleApplyPreset}
                 onDeletePreset={handleDeletePreset}
+                onExportPresets={handleExportPresets}
+                onImportPresets={handleImportPresets}
+                onOpenProModal={(feature) => setProModalFeature(feature)}
                 onToggleBlock={handleToggleBlock}
                 onMoveBlock={handleMoveBlock}
                 onUpdateMergeConfig={handleUpdateMergeConfig}
                 onUpdateOptimizeConfig={handleUpdateOptimizeConfig}
                 onUpdateWatermarkConfig={handleUpdateWatermarkConfig}
+                onUpdateImageStampConfig={handleUpdateImageStampConfig}
                 onUpdateRenameConfig={handleUpdateRenameConfig}
                 onResetBlocks={handleResetBlocks}
               />
@@ -464,18 +581,23 @@ export const App: React.FC = () => {
           {/* 右ペイン：常時表示の実行・プレビュー・保存ペイン */}
           <div className="lg:col-span-5 lg:sticky lg:top-[76px] min-w-0">
             <ExecutionSection
+              outputMode={outputMode}
               canExecute={canExecute}
               hasErrorFiles={hasErrorFiles}
               isRunning={isRunning}
               isResultStale={isResultStale}
               progress={progress}
               result={lastResult}
+              batchResult={batchResult}
               previewBlobUrl={previewBlobUrl}
               errorMessage={errorMessage}
               enabledBlockCount={enabledBlockCount}
               fileCount={inputFiles.length}
+              onChangeOutputMode={handleChangeOutputMode}
               onRunPipeline={handleRunPipeline}
               onDownloadPdf={handleDownloadPdf}
+              onDownloadZip={handleDownloadZip}
+              onOpenProModal={(feature) => setProModalFeature(feature)}
             />
           </div>
         </div>
@@ -494,6 +616,7 @@ export const App: React.FC = () => {
             >
               プライバシー・免責事項
             </button>
+            {!IS_PRO_EDITION && (
             <a
               href={CONTACT_FORM_URL}
               target="_blank"
@@ -503,7 +626,8 @@ export const App: React.FC = () => {
               <span>お問い合わせ</span>
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
             </a>
-            <span className="text-slate-500 font-semibold">Zero Send PDF</span>
+            )}
+            <span className="text-slate-500 font-semibold">{APP_NAME}</span>
           </div>
         </div>
       </footer>
@@ -541,6 +665,13 @@ export const App: React.FC = () => {
 
       <QuickGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
       <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
+      {!IS_PRO_EDITION && (
+        <ProUpgradeModal
+          isOpen={proModalFeature !== null}
+          triggerFeature={proModalFeature ?? undefined}
+          onClose={() => setProModalFeature(null)}
+        />
+      )}
     </div>
   );
 };

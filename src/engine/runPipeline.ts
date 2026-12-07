@@ -1,9 +1,14 @@
+import { zipSync } from 'fflate';
+import { IS_PRO_EDITION } from '../config/edition';
+import { imageStampBlock } from './imageStampBlock';
 import { mergeBlock } from './mergeBlock';
 import { optimizeBlock } from './optimizeBlock';
 import { rasterizeAndCompressPdf } from './pdfjsService';
 import { renameBlock, stripExtension } from './renameBlock';
 import { watermarkBlock } from './watermarkBlock';
 import {
+  type BatchItemSummary,
+  type BatchPipelineResult,
   type BlockType,
   type InputFileItem,
   type NamedPipelinePreset,
@@ -33,6 +38,7 @@ const BLOCK_REGISTRY: Record<BlockType, PipelineBlock<any>> = {
   merge: mergeBlock,
   optimize: optimizeBlock,
   watermark: watermarkBlock,
+  imageStamp: imageStampBlock,
   rename: renameBlock,
 };
 
@@ -72,6 +78,21 @@ export function createDefaultBlocks(): PipelineBlockItem[] {
         placement: 'center-diagonal',
         opacity: 0.25,
         color: 'red',
+      },
+    },
+    {
+      id: 'block-image-stamp',
+      type: 'imageStamp',
+      enabled: false,
+      config: {
+        imageDataUrl: '',
+        imageFileName: '',
+        anchor: 'bottom-right',
+        offsetXMm: 0,
+        offsetYMm: 0,
+        widthMm: 24,
+        opacity: 0.9,
+        targetPages: 'first',
       },
     },
     {
@@ -159,34 +180,85 @@ export function saveBlocksToLocalStorage(blocks: PipelineBlockItem[]): void {
   }
 }
 
-/** localStorage から名前付きプリセット一覧（最大3枠）を読み込む */
+/** localStorage から名前付きプリセット一覧を読み込む（無料版は最大3枠・Pro版は無制限） */
 export function loadNamedPresetsFromLocalStorage(): NamedPipelinePreset[] {
   try {
     const raw = localStorage.getItem(NAMED_PRESETS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as NamedPipelinePreset[];
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.blocks))
-      .slice(0, MAX_FREE_PRESETS)
-      .map((p) => ({
-        ...p,
-        blocks: normalizeBlocks(p.blocks),
-      }));
+    const valid = parsed.filter(
+      (p) => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.blocks)
+    );
+    const limited = IS_PRO_EDITION ? valid : valid.slice(0, MAX_FREE_PRESETS);
+    return limited.map((p) => ({
+      ...p,
+      blocks: normalizeBlocks(p.blocks),
+    }));
   } catch {
     return [];
   }
 }
 
-/** 名前付きプリセット一覧を localStorage へ保存する */
+/** 名前付きプリセット一覧を localStorage へ保存する（無料版は最大3枠・Pro版は無制限） */
 export function saveNamedPresetsToLocalStorage(presets: NamedPipelinePreset[]): void {
   try {
-    localStorage.setItem(
-      NAMED_PRESETS_STORAGE_KEY,
-      JSON.stringify(presets.slice(0, MAX_FREE_PRESETS))
-    );
+    const toSave = IS_PRO_EDITION ? presets : presets.slice(0, MAX_FREE_PRESETS);
+    localStorage.setItem(NAMED_PRESETS_STORAGE_KEY, JSON.stringify(toSave));
   } catch {
     // 保存不可時は無視
+  }
+}
+
+/** 名前付きプリセット一覧を共有用JSON文字列へ書き出す（Pro版） */
+export function exportPresetsBundle(presets: NamedPipelinePreset[]): string {
+  return JSON.stringify(
+    {
+      version: 1,
+      app: 'Zero Send PDF Pro',
+      exportedAt: new Date().toISOString(),
+      presets,
+    },
+    null,
+    2
+  );
+}
+
+/** 共有用JSON文字列から名前付きプリセット一覧を復元する（Pro版） */
+export function importPresetsBundle(jsonStr: string): NamedPipelinePreset[] | null {
+  try {
+    const parsed = JSON.parse(jsonStr) as {
+      presets?: NamedPipelinePreset[];
+      name?: string;
+      blocks?: PipelineBlockItem[];
+    };
+
+    if (Array.isArray(parsed?.presets)) {
+      const restored = parsed.presets
+        .filter((p) => p && typeof p.name === 'string' && Array.isArray(p.blocks))
+        .map((p) => ({
+          id: createId('preset'),
+          name: p.name.trim() || 'インポート済みプリセット',
+          updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : new Date().toISOString(),
+          blocks: normalizeBlocks(p.blocks),
+        }));
+      return restored.length > 0 ? restored : null;
+    }
+
+    if (Array.isArray(parsed?.blocks)) {
+      return [
+        {
+          id: createId('preset'),
+          name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'インポート済みプリセット',
+          updatedAt: new Date().toISOString(),
+          blocks: normalizeBlocks(parsed.blocks),
+        },
+      ];
+    }
+
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -221,7 +293,7 @@ export async function runPipeline(
     throw new PipelineUserError(errorFile.error.message);
   }
 
-  const enabledBlocks = blocks.filter((b) => b.enabled);
+  const enabledBlocks = blocks.filter((b) => b.enabled && (IS_PRO_EDITION || b.type !== 'imageStamp'));
   if (enabledBlocks.length === 0) {
     throw new PipelineUserError(
       '有効（ON）になっている処理ブロックがありません。少なくとも1つのブロックをONにして実行してください。'
@@ -343,5 +415,104 @@ export async function runPipeline(
     finalPageCount,
     durationMs,
     logs: context.meta.logs,
+  };
+}
+
+/**
+ * Pro限定：複数ファイルを結合せず1件ずつパイプライン処理し、1つのZIPファイルへまとめて返す
+ */
+export async function runBatchIndividualPipeline(
+  blocks: PipelineBlockItem[],
+  inputFiles: InputFileItem[],
+  onProgress?: (progress: PipelineProgress) => void
+): Promise<BatchPipelineResult> {
+  if (!IS_PRO_EDITION) {
+    throw new PipelineUserError('個別一括ZIP出力は Zero Send PDF Pro 限定機能です。');
+  }
+
+  const validFiles = inputFiles.filter((f) => !f.error);
+  if (validFiles.length === 0) {
+    throw new PipelineUserError('処理対象の有効なファイルがありません。');
+  }
+
+  const startedAt = performance.now();
+  const zipEntries: Record<string, Uint8Array> = {};
+  const usedNames = new Set<string>();
+  const items: BatchItemSummary[] = [];
+
+  let totalOriginalBytes = 0;
+  let totalOutputBytes = 0;
+
+  for (let i = 0; i < validFiles.length; i++) {
+    const file = validFiles[i];
+    const basePercent = Math.round((i / validFiles.length) * 90);
+    onProgress?.({
+      currentStep: i + 1,
+      totalSteps: validFiles.length,
+      stepLabel: `個別処理中（${i + 1}/${validFiles.length}）：${file.name}`,
+      percentage: basePercent,
+    });
+
+    const singleResult = await runPipeline(blocks, [file]);
+
+    // 同一ファイル名の衝突を回避（例: report.pdf → report (2).pdf）
+    let finalName = singleResult.outputFileName;
+    if (usedNames.has(finalName.toLowerCase())) {
+      const stem = finalName.replace(/\.pdf$/i, '');
+      let seq = 2;
+      while (usedNames.has(`${stem} (${seq}).pdf`.toLowerCase())) {
+        seq++;
+      }
+      finalName = `${stem} (${seq}).pdf`;
+    }
+    usedNames.add(finalName.toLowerCase());
+
+    zipEntries[finalName] = singleResult.pdfBytes;
+    totalOriginalBytes += file.size;
+    totalOutputBytes += singleResult.outputBytes;
+
+    items.push({
+      sourceName: file.name,
+      outputFileName: finalName,
+      originalBytes: file.size,
+      outputBytes: singleResult.outputBytes,
+      pageCount: singleResult.finalPageCount,
+    });
+  }
+
+  onProgress?.({
+    currentStep: validFiles.length,
+    totalSteps: validFiles.length,
+    stepLabel: 'ZIPアーカイブを生成しています...',
+    percentage: 95,
+  });
+
+  // PDFは既に圧縮済みのため level: 0（無圧縮格納）で高速・省メモリにZIP化
+  const zipBytes = zipSync(zipEntries, { level: 0 });
+  const now = new Date();
+  const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+  const zipFileName = `ZeroSendPDF_一括処理_${ymd}.zip`;
+
+  const durationMs = Math.round(performance.now() - startedAt);
+  const reductionPercent =
+    totalOriginalBytes > 0
+      ? ((totalOriginalBytes - totalOutputBytes) / totalOriginalBytes) * 100
+      : 0;
+
+  onProgress?.({
+    currentStep: validFiles.length,
+    totalSteps: validFiles.length,
+    stepLabel: '完了しました',
+    percentage: 100,
+  });
+
+  return {
+    zipBytes,
+    zipFileName,
+    items,
+    totalOriginalBytes,
+    totalOutputBytes,
+    reductionPercent,
+    durationMs,
   };
 }

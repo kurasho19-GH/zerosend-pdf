@@ -90,14 +90,64 @@ export interface RenameBlockConfig {
   suffix: string;
 }
 
+/** 画像スタンプの配置基準位置 */
+export type StampAnchor = 'bottom-right' | 'top-right' | 'bottom-left' | 'top-left' | 'center';
+
+/** 画像スタンプの押印対象ページ */
+export type StampTargetPages = 'all' | 'first' | 'last';
+
+/** Pro限定：画像スタンプ（社印・角印・電子印鑑）の設定 */
+export interface ImageStampBlockConfig {
+  /** 読み込んだPNG/JPG画像のデータURL */
+  imageDataUrl: string;
+  /** 表示用ファイル名 */
+  imageFileName: string;
+  /** 配置基準位置 */
+  anchor: StampAnchor;
+  /** 横位置微調整（mm、右方向がプラス） */
+  offsetXMm: number;
+  /** 縦位置微調整（mm、上方向がプラス） */
+  offsetYMm: number;
+  /** スタンプ幅（mm） */
+  widthMm: number;
+  /** 不透明度（0.10〜1.00） */
+  opacity: number;
+  /** 対象ページ（全ページ／1ページ目のみ／最終ページのみ） */
+  targetPages: StampTargetPages;
+}
+
+/** 出力モード（1つに結合 / 個別処理してZIP一括保存） */
+export type BatchOutputMode = 'merge' | 'individual-zip';
+
+/** 個別一括処理の1ファイル分サマリー */
+export interface BatchItemSummary {
+  sourceName: string;
+  outputFileName: string;
+  originalBytes: number;
+  outputBytes: number;
+  pageCount: number;
+}
+
+/** 個別一括ZIP処理の完了結果 */
+export interface BatchPipelineResult {
+  zipBytes: Uint8Array;
+  zipFileName: string;
+  items: BatchItemSummary[];
+  totalOriginalBytes: number;
+  totalOutputBytes: number;
+  reductionPercent: number;
+  durationMs: number;
+}
+
 /** ブロック種別識別子 */
-export type BlockType = 'merge' | 'optimize' | 'watermark' | 'rename';
+export type BlockType = 'merge' | 'optimize' | 'watermark' | 'imageStamp' | 'rename';
 
 /** JSONシリアライズ可能なパイプライン・ブロック構成アイテム */
 export type PipelineBlockItem =
   | { id: string; type: 'merge'; enabled: boolean; config: MergeBlockConfig }
   | { id: string; type: 'optimize'; enabled: boolean; config: OptimizeBlockConfig }
   | { id: string; type: 'watermark'; enabled: boolean; config: WatermarkBlockConfig }
+  | { id: string; type: 'imageStamp'; enabled: boolean; config: ImageStampBlockConfig }
   | { id: string; type: 'rename'; enabled: boolean; config: RenameBlockConfig };
 
 /** localStorage 用の現在状態プリセット構造 */
